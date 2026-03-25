@@ -11,13 +11,14 @@ typedef struct {
   char text[MAX_TOKEN_LEN];
 } Token;
 
-int is_single_char_token(char c) {
-  return c == '[' || c == ']' || c == '{' || c == '}' || c == '(' || c == ')' ||
-         c == ',' || c == '+' || c == '-' || c == '*' || c == '/' || c == '&' ||
-         c == '^' || c == '%' || c == '~' || c == '?' || c == ':';
+static _Bool is_single_char_token(char c) {
+  static const char single_chars[] = "[]{}()|,+-*/&^%~?:";
+  return strchr(single_chars, c) != NULL;
 }
 
-int is_delimiter(char c) { return isspace(c) || is_single_char_token(c); }
+static inline _Bool is_delimiter(char c) {
+  return isspace(c) || is_single_char_token(c);
+}
 
 void skip_comment(const char *code, int *pos) {
   if (code[*pos] == '/' && code[*pos + 1] == '/') {
@@ -55,12 +56,18 @@ void skip_string(const char *code, int *pos) {
   }
 }
 
+static void skip_whitespace(const char *code, int *pos) {
+  while (code[*pos] && isspace(code[*pos])) {
+    (*pos)++;
+  }
+}
 
-void copy_token(Token *dest, const char *src, int token_len) {
-  if (token_len >= MAX_TOKEN_LEN)
-    token_len = MAX_TOKEN_LEN - 1;
-  strncpy(dest->text, src, token_len);
-  dest->text[token_len] = '\0';
+static void copy_token(Token *dest, const char *src, int token_len) {
+    if (token_len >= MAX_TOKEN_LEN) {
+        token_len = MAX_TOKEN_LEN - 1;
+    }
+    memcpy(dest->text, src, token_len);
+    dest->text[token_len] = '\0';
 }
 
 // 获取所有token，返回token数组和数量
@@ -74,6 +81,9 @@ Token *tokenize_all(const char *code, int *token_count) {
   int len = strlen(code);
 
   while (pos < len) {
+    skip_whitespace(code, &pos);
+    if (pos >= len)
+      break;
     // 处理字符串
     if (code[pos] == '"' || code[pos] == '\'') {
       int start = pos;
@@ -83,11 +93,6 @@ Token *tokenize_all(const char *code, int *token_count) {
       (*token_count)++;
       continue;
     }
-    // 跳过空白符
-    if (isspace(code[pos])) {
-      pos++;
-      continue;
-    }
 
     // 跳过注释
     if (code[pos] == '/' && (code[pos + 1] == '/' || code[pos + 1] == '*')) {
@@ -95,13 +100,12 @@ Token *tokenize_all(const char *code, int *token_count) {
       continue;
     }
 
-    // #开头的行作为一个token
+    // 预处理指令
     if (code[pos] == '#') {
       int start = pos;
       while (pos < len && code[pos] != '\n')
         pos++;
-      int token_len = pos - start;
-      copy_token(&tokens[*token_count], code + start, token_len);
+      copy_token(&tokens[*token_count], code + start, pos - start);
       (*token_count)++;
       continue;
     }
@@ -123,8 +127,8 @@ Token *tokenize_all(const char *code, int *token_count) {
     if (code[pos] == '+' || code[pos] == '-' || code[pos] == '*') {
       int start = pos;
       pos++;
-      if (code[pos] == '=' || code[pos] == '-' ||
-          code[pos] == '+' || code[pos] == '>') {
+      if (code[pos] == '=' || code[pos] == '-' || code[pos] == '+' ||
+          code[pos] == '>') {
         pos++;
         int token_len = 2;
         copy_token(&tokens[*token_count], code + start, token_len);
