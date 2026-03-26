@@ -5,19 +5,19 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAX_TOKEN_LEN 1024
+#define MAX_TOKEN_LEN 128
 
 typedef struct {
         char text[MAX_TOKEN_LEN];
 } Token;
 
-static _Bool is_single_char_token(char c) {
+static _Bool is_single_char(char c) {
         static const char single_chars[] = "[]{}()|,+-*/&^%~?:";
         return strchr(single_chars, c) != NULL;
 }
 
 static inline _Bool is_delimiter(char c) {
-        return isspace(c) || is_single_char_token(c);
+        return isspace(c) || is_single_char(c);
 }
 
 void skip_comment(const char *code, int *pos) {
@@ -108,7 +108,7 @@ Token *tokenize_all(const char *code, int *token_count) {
                         while (pos < len && code[pos] != '\n')
                                 pos++;
                         copy_token(&tokens[*token_count], code + start,
-                                   pos - start);
+                                   pos - start-1);
                         (*token_count)++;
                         continue;
                 }
@@ -174,7 +174,7 @@ Token *tokenize_all(const char *code, int *token_count) {
                 }
 
                 // 处理单字符token
-                if (is_single_char_token(code[pos])) {
+                if (is_single_char(code[pos])) {
                         tokens[*token_count].text[0] = code[pos];
                         tokens[*token_count].text[1] = '\0';
                         (*token_count)++;
@@ -203,15 +203,15 @@ Token *tokenize_all(const char *code, int *token_count) {
 }
 
 // ====GAME PART==== //
-int front_buffer[3][3] = {0};
-int back_buffer[3][3] = {0};
+int front[3][3] = {0};
+int back[3][3] = {0};
 
 char x_or_o(int i) { return "EXO"[i]; }
 
 void render() {
         for (int i = 0; i < 3; i++) {
                 for (int j = 0; j < 3; j++) {
-                        printf("%c ", x_or_o(front_buffer[i][j]));
+                        printf("%c ", x_or_o(front[i][j]));
                 }
                 printf("\n");
         }
@@ -219,25 +219,25 @@ void render() {
 
 _Bool check_win() {
         for (int i = 0; i < 3; i++) {
-                if (front_buffer[i][0] == front_buffer[i][1] &&
-                    front_buffer[i][1] == front_buffer[i][2] &&
-                    front_buffer[i][0] != 0) {
+                if (front[i][0] == front[i][1] &&
+                    front[i][1] == front[i][2] &&
+                    front[i][0] != 0) {
                         return 1;
                 }
-                if (front_buffer[0][i] == front_buffer[1][i] &&
-                    front_buffer[1][i] == front_buffer[2][i] &&
-                    front_buffer[0][i] != 0) {
+                if (front[0][i] == front[1][i] &&
+                    front[1][i] == front[2][i] &&
+                    front[0][i] != 0) {
                         return 1;
                 }
         }
-        if (front_buffer[0][0] == front_buffer[1][1] &&
-            front_buffer[1][1] == front_buffer[2][2] &&
-            front_buffer[0][0] != 0) {
+        if (front[0][0] == front[1][1] &&
+            front[1][1] == front[2][2] &&
+            front[0][0] != 0) {
                 return 1;
         }
-        if (front_buffer[0][2] == front_buffer[1][1] &&
-            front_buffer[1][1] == front_buffer[2][0] &&
-            front_buffer[0][2] != 0) {
+        if (front[0][2] == front[1][1] &&
+            front[1][1] == front[2][0] &&
+            front[0][2] != 0) {
                 return 1;
         }
         return 0;
@@ -245,9 +245,9 @@ _Bool check_win() {
 
 void set(int input, int player) {
         if (player) {
-                front_buffer[input / 3][input % 3] = 1;
+                front[input / 3][input % 3] = 1;
         } else {
-                front_buffer[input / 3][input % 3] = 2;
+                front[input / 3][input % 3] = 2;
         }
 }
 
@@ -275,18 +275,19 @@ void set(int input, int player) {
 //   main();
 // }
 int main() {
-        FILE *file = fopen("./main.cp.c", "rb");
-        if (!file) {
-                printf("Failed to open file\n");
-                return 1;
-        }
-        fseek(file, 0, SEEK_END);
-        long file_size = ftell(file);
-        fseek(file, 0, SEEK_SET);
-        char *code = malloc(file_size + 1);
-        fread(code, 1, file_size, file);
-        code[file_size] = '\0';
-        fclose(file);
+    FILE *file;
+    errno_t err = fopen_s(&file, "./main.cp.c", "rb");
+    if (err != 0) {
+        printf("Failed to open file\n");
+        return 1;
+    }
+    fseek(file, 0, SEEK_END);
+    long file_size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+    char *code = malloc(file_size + 1);
+    fread(code, 1, file_size, file);
+    code[file_size] = '\0';
+    fclose(file);
 
         int token_count;
 
