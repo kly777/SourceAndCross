@@ -6,271 +6,250 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAX_TOKEN_LEN 128
-
 typedef struct {
-        char text[MAX_TOKEN_LEN];
-} Token;
+        char t[128];
+} T;
 
-static _Bool is_single_char(char c) {
-        static const char single_chars[] = "[]{}()|,+-*/&^%~?:";
-        return strchr(single_chars, c) != NULL;
-}
+int a(char c) { return strchr("[]{}()|,+-*/&^%~?:;", c) != NULL; }
+int is(int c) { return isspace(c); }
+int b(char c) { return is(c) || a(c); }
 
-static inline _Bool is_delimiter(char c) {
-        return isspace(c) || is_single_char(c);
-}
-
-void skip_comment(const char *code, int *pos) {
-        if (code[*pos] == '/' && code[*pos + 1] == '/') {
+void s(char *c, int *p) {
+        if (c[*p] == '/' && c[*p + 1] == '/') {
                 // 单行注释，跳过直到行尾
-                while (code[*pos] != '\n' && code[*pos] != '\0') {
-                        (*pos)++;
+                while (c[*p] != '\n' && c[*p] != '\0') {
+                        (*p)++;
                 }
-        } else if (code[*pos] == '/' && code[*pos + 1] == '*') {
+        } else if (c[*p] == '/' && c[*p + 1] == '*') {
                 // 多行注释
-                (*pos) += 2;
-                while (code[*pos] != '\0') {
-                        if (code[*pos] == '*' && code[*pos + 1] == '/') {
-                                (*pos) += 2;
+                (*p) += 2;
+                while (c[*p] != '\0') {
+                        if (c[*p] == '*' && c[*p + 1] == '/') {
+                                (*p) += 2;
                                 break;
                         }
-                        (*pos)++;
+                        (*p)++;
                 }
         }
 }
 
-void skip_string(const char *code, int *pos) {
-        char quote = code[*pos];
-        (*pos)++;
+void ss(char *c, int *p) {
+        char q = c[*p];
+        (*p)++;
 
-        while (code[*pos] != '\0') {
-                if (code[*pos] == '\\') {
-                        (*pos) += 2; // 跳过转义字符
+        while (c[*p] != '\0') {
+                if (c[*p] == '\\') {
+                        (*p) += 2; // 跳过转义字符
                         continue;
                 }
-                if (code[*pos] == quote) {
-                        (*pos)++;
+                if (c[*p] == q) {
+                        (*p)++;
                         break;
                 }
-                (*pos)++;
+                (*p)++;
         }
 }
 
-static void skip_whitespace(const char *code, int *pos) {
-        while (code[*pos] && isspace(code[*pos])) {
-                (*pos)++;
+void sw(char *c, int *p) {
+        while (c[*p] && is(c[*p])) {
+                (*p)++;
         }
 }
 
-static void copy_token(Token *dest, const char *src, int token_len,
-                       _Bool need_blank) {
-        if (token_len >= MAX_TOKEN_LEN) {
-                token_len = MAX_TOKEN_LEN - 1;
+void ct(T *d, char *s, int t, _Bool n) {
+        if (t >= 128) {
+                t = 128 - 1;
         }
-        memcpy(dest->text, src, token_len);
-        if (need_blank) {
-                dest->text[token_len] = ' ';
-                token_len++;
+        memcpy(d->t, s, t);
+        if (n) {
+                if (is(s[t]) && !a(s[t + 1])) {
+                        d->t[t] = ' ';
+                        t++;
+                }
         }
-        dest->text[token_len] = '\0';
+        d->t[t] = '\0';
 }
 
 // 获取所有token，返回token数组和数量
-Token *tokenize_all(const char *code, int *token_count) {
-        Token *tokens = malloc(sizeof(Token) * 10000);
-        if (!tokens)
+T *ta(char *c, int *tc) {
+        T *ts = malloc(sizeof(T) * 10000);
+        if (!ts)
                 return NULL;
 
-        int pos = 0;
-        *token_count = 0;
-        int len = strlen(code);
+        int p = 0;
+        *tc = 0;
+        int l = strlen(c);
 
-        while (pos < len) {
-                skip_whitespace(code, &pos);
-                if (pos >= len)
+        while (p < l) {
+                sw(c, &p);
+                if (p >= l)
                         break;
                 // 处理字符串
-                if (code[pos] == '"' || code[pos] == '\'') {
-                        int start = pos;
-                        skip_string(code, &pos);
-                        int token_len = pos - start;
-                        copy_token(&tokens[*token_count], code + start,
-                                   token_len, 0);
-                        (*token_count)++;
+                if (c[p] == '"' || c[p] == '\'') {
+                        int start = p;
+                        ss(c, &p);
+                        int l = p - start;
+                        ct(&ts[*tc], c + start, l, 0);
+                        (*tc)++;
                         continue;
                 }
 
                 // 跳过注释
-                if (code[pos] == '/' &&
-                    (code[pos + 1] == '/' || code[pos + 1] == '*')) {
-                        skip_comment(code, &pos);
+                if (c[p] == '/' && (c[p + 1] == '/' || c[p + 1] == '*')) {
+                        s(c, &p);
                         continue;
                 }
 
                 // 预处理指令
-                if (code[pos] == '#') {
-                        int start = pos;
-                        while (pos < len && code[pos] != '\n')
-                                pos++;
-                        copy_token(&tokens[*token_count], code + start,
-                                   pos - start - 1, 0);
-                        (*token_count)++;
+                if (c[p] == '#') {
+                        int start = p;
+                        while (p < l && c[p] != '\n')
+                                p++;
+                        ct(&ts[*tc], c + start, p - start - 1, 0);
+                        (*tc)++;
                         continue;
                 }
 
                 // 比较运算符作为一个token
-                if (code[pos] == '>' || code[pos] == '<' || code[pos] == '=' ||
-                    code[pos] == '!') {
-                        int start = pos;
-                        pos++;
-                        if (code[pos] == '=')
-                                pos++;
-                        int token_len = pos - start;
-                        copy_token(&tokens[*token_count], code + start,
-                                   token_len, 0);
-                        (*token_count)++;
+                if (c[p] == '>' || c[p] == '<' || c[p] == '=' || c[p] == '!') {
+                        int start = p;
+                        p++;
+                        if (c[p] == '=')
+                                p++;
+                        int l = p - start;
+                        ct(&ts[*tc], c + start, l, 0);
+                        (*tc)++;
                         continue;
                 }
 
                 // 自增自减处理 箭头运算符
-                if (code[pos] == '+' || code[pos] == '-' || code[pos] == '*') {
-                        int start = pos;
-                        pos++;
-                        if (code[pos] == '=' || code[pos] == '-' ||
-                            code[pos] == '+' || code[pos] == '>') {
-                                pos++;
-                                int token_len = 2;
-                                copy_token(&tokens[*token_count], code + start,
-                                           token_len, 0);
-                                (*token_count)++;
+                if (c[p] == '+' || c[p] == '-' || c[p] == '*') {
+                        int start = p;
+                        p++;
+                        if (c[p] == '=' || c[p] == '-' || c[p] == '+' ||
+                            c[p] == '>') {
+                                p++;
+                                int l = 2;
+                                ct(&ts[*tc], c + start, l, 0);
+                                (*tc)++;
                                 continue;
                         } else {
-                                int token_len = pos - start;
-                                copy_token(&tokens[*token_count], code + start,
-                                           token_len, 0);
-                                (*token_count)++;
+                                int l = p - start;
+                                ct(&ts[*tc], c + start, l, 0);
+                                (*tc)++;
                                 continue;
                         }
                 }
 
                 // 逻辑运算符处理
-                if (code[pos] == '!' || code[pos] == '&' || code[pos] == '|') {
-                        int start = pos;
-                        pos++;
-                        if (code[pos] == '=' || code[pos] == '&' ||
-                            code[pos] == '|')
-                                pos++;
-                        int token_len = pos - start;
-                        copy_token(&tokens[*token_count], code + start,
-                                   token_len, 0);
-                        (*token_count)++;
+                if (c[p] == '!' || c[p] == '&' || c[p] == '|') {
+                        int start = p;
+                        p++;
+                        if (c[p] == '=' || c[p] == '&' || c[p] == '|')
+                                p++;
+                        int l = p - start;
+                        ct(&ts[*tc], c + start, l, 0);
+                        (*tc)++;
                         continue;
                 }
 
                 // 处理字符常量
-                if (code[pos] == '\'') {
-                        int start = pos;
-                        skip_string(code, &pos);
-                        int token_len = pos - start;
-                        copy_token(&tokens[*token_count], code + start,
-                                   token_len, 0);
-                        (*token_count)++;
+                if (c[p] == '\'') {
+                        int start = p;
+                        ss(c, &p);
+                        int l = p - start;
+                        ct(&ts[*tc], c + start, l, 0);
+                        (*tc)++;
                         continue;
                 }
 
                 // 处理单字符token
-                if (is_single_char(code[pos])) {
-                        tokens[*token_count].text[0] = code[pos];
-                        tokens[*token_count].text[1] = '\0';
-                        (*token_count)++;
-                        pos++;
+                if (a(c[p])) {
+                        ts[*tc].t[0] = c[p];
+                        ts[*tc].t[1] = '\0';
+                        (*tc)++;
+                        p++;
                         continue;
                 }
 
                 // 处理标识符、数字等
-                if (!is_delimiter(code[pos])) {
-                        int start = pos;
-                        while (pos < len && !is_delimiter(code[pos])) {
-                                pos++;
+                if (!b(c[p])) {
+                        int start = p;
+                        while (p < l && !b(c[p])) {
+                                p++;
                         }
-                        int token_len = pos - start;
-                        copy_token(&tokens[*token_count], code + start,
-                                   token_len, 1);
+                        int tl = p - start;
+                        ct(&ts[*tc], c + start, tl, 1);
 
-                        (*token_count)++;
+                        (*tc)++;
                         continue;
                 }
 
                 // 其他字符（理论上不应该到这里）
-                pos++;
+                p++;
         }
 
-        return tokens;
+        return ts;
 }
 
 // ====GAME PART==== //
-int front[3][3] = {0};
-int back[3][3] = {0};
+int f[3][3] = {0};
 
-char x_or_o(int i) { return "EXO"[i]; }
+char xo(int i) { return "EXO"[i]; }
 
-void render() {
+void r() {
         for (int i = 0; i < 3; i++) {
                 for (int j = 0; j < 3; j++) {
-                        printf("%c ", x_or_o(front[i][j]));
+                        printf("%c ", xo(f[i][j]));
                 }
                 printf("\n");
         }
 }
 
-_Bool check_win() {
+_Bool cw() {
         for (int i = 0; i < 3; i++) {
-                if (front[i][0] == front[i][1] && front[i][1] == front[i][2] &&
-                    front[i][0] != 0) {
+                if (f[i][0] == f[i][1] && f[i][1] == f[i][2] && f[i][0] != 0) {
                         return 1;
                 }
-                if (front[0][i] == front[1][i] && front[1][i] == front[2][i] &&
-                    front[0][i] != 0) {
+                if (f[0][i] == f[1][i] && f[1][i] == f[2][i] && f[0][i] != 0) {
                         return 1;
                 }
         }
-        if (front[0][0] == front[1][1] && front[1][1] == front[2][2] &&
-            front[0][0] != 0) {
+        if (f[0][0] == f[1][1] && f[1][1] == f[2][2] && f[0][0] != 0) {
                 return 1;
         }
-        if (front[0][2] == front[1][1] && front[1][1] == front[2][0] &&
-            front[0][2] != 0) {
+        if (f[0][2] == f[1][1] && f[1][1] == f[2][0] && f[0][2] != 0) {
                 return 1;
         }
         return 0;
 }
 
-void set(int input, int player) {
-        if (player) {
-                front[input / 3][input % 3] = 1;
+void set(int i, int p) {
+        if (p) {
+                f[i / 3][i % 3] = 1;
         } else {
-                front[input / 3][input % 3] = 2;
+                f[i / 3][i % 3] = 2;
         }
 }
 
 // === DISPLAY PART ===
 
-void drawFrame(_Bool board[][37]) {
+void dF(int b[][37]) {
         for (int i = 0; i < 37; i += 12) {
                 for (int j = 0; j < 37; j++) {
-                        board[i][j] = 1;
-                        board[j][i] = 1;
+                        b[i][j] = 1;
+
+                        b[j][i] = 1;
                 }
         }
 }
 
-void drawGraph(_Bool board[][37], _Bool graph[][9], int line, int col) {
-        int startX = line * 12 + 2;
-        int startY = col * 12 + 2;
+void dG(int b[][37], int graph[][9], int line, int col) {
+        int x = line * 12 + 2;
+        int y = col * 12 + 2;
         for (int i = 0; i < 9; i++) {
                 for (int j = 0; j < 9; j++) {
-                        board[startX + i][startY + j] = graph[i][j];
+                        b[x + i][y + j] = graph[i][j];
                 }
         }
 }
@@ -278,27 +257,28 @@ void drawGraph(_Bool board[][37], _Bool graph[][9], int line, int col) {
 const double WIDTH = 0.25;
 const double HEIGHT = WIDTH * 2;
 
-void display(Token *tokens, int token_count) {
+void d(T *tokens, int token_count) {
 
-        _Bool cross[9][9] = {
+        int x[9][9] = {
             {0, 1, 0, 0, 0, 0, 0, 1, 0}, {1, 1, 1, 0, 0, 0, 1, 1, 1},
-            {0, 1, 1, 1, 0, 1, 1, 1, 0}, {1, 0, 1, 1, 1, 1, 1, 0, 1},
-            {0, 0, 1, 1, 1, 0, 0, 1, 0}, {1, 0, 1, 1, 1, 1, 1, 0, 1},
-            {0, 1, 1, 0, 0, 1, 1, 1, 0}, {1, 1, 1, 0, 0, 0, 1, 1, 1},
+            {0, 1, 1, 1, 0, 1, 1, 1, 0}, {0, 0, 1, 1, 1, 1, 1, 0, 0},
+            {0, 0, 0, 1, 1, 1, 0, 0, 0}, {0, 0, 1, 1, 1, 1, 1, 0, 0},
+            {0, 1, 1, 1, 0, 1, 1, 1, 0}, {1, 1, 1, 0, 0, 0, 1, 1, 1},
             {0, 1, 0, 0, 0, 0, 0, 1, 0},
         };
-        _Bool circle[9][9] = {
+        int o[9][9] = {
             {0, 0, 1, 1, 1, 1, 1, 0, 0}, {0, 1, 1, 0, 0, 0, 1, 1, 0},
             {1, 1, 1, 0, 0, 0, 1, 1, 1}, {1, 1, 0, 0, 0, 0, 0, 1, 1},
             {1, 1, 0, 0, 0, 0, 0, 1, 1}, {1, 1, 0, 0, 0, 0, 0, 1, 1},
             {1, 1, 1, 0, 0, 0, 1, 1, 1}, {0, 1, 1, 1, 1, 1, 1, 1, 0},
             {0, 0, 1, 1, 1, 1, 1, 0, 0},
         };
-        _Bool board[37][37] = {0};
+        int b[37][37] = {0};
 
-        drawFrame(board);
-        drawGraph(board, cross, 0, 0);
-        drawGraph(board, circle, 0, 1);
+        dF(b);
+        dG(b, x, 0, 0);
+        dG(b, o, 0, 1);
+        dG(b, x, 2, 2);
 
         double current_x = (double)WIDTH / 2;
         double current_y = (double)HEIGHT / 2;
@@ -308,14 +288,14 @@ void display(Token *tokens, int token_count) {
                 return;
         }
         for (int i = 0; i < token_count;) {
-                if (tokens[i].text[0] == '#') {
-                        fprintf(target_file, "%s\n", tokens[i].text);
+                if (tokens[i].t[0] == '#') {
+                        fprintf(target_file, "%s\n", tokens[i].t);
                         i++;
                         continue;
                 }
-                if (board[(int)current_y][(int)current_x]) {
-                        fprintf(target_file, "%s", tokens[i].text);
-                        current_x += strlen(tokens[i].text) * WIDTH;
+                if (b[(int)current_y][(int)current_x]) {
+                        fprintf(target_file, "%s", tokens[i].t);
+                        current_x += strlen(tokens[i].t) * WIDTH;
                         i++;
                 } else {
                         fprintf(target_file, " ");
@@ -328,7 +308,7 @@ void display(Token *tokens, int token_count) {
                 }
                 if (current_y >= 37) {
                         for (int j = 0; j < token_count - i; j++) {
-                                fprintf(target_file, "%s", tokens[i + j].text);
+                                fprintf(target_file, "%s", tokens[i + j].t);
                         }
                         break;
                 }
@@ -346,7 +326,7 @@ void display(Token *tokens, int token_count) {
 //   render();
 
 //   scanf_s("%d", &input);
-//   if (input < 1 || input > 9 || front_buffer[input / 3][input % 3] != 0) {
+//   if (input < 1 || input > 9 || f_buffer[input / 3][input % 3] != 0) {
 //     printf("Invalid move\n");
 //     goto start;
 //   }
@@ -371,19 +351,19 @@ int main() {
         fseek(file, 0, SEEK_END);
         long file_size = ftell(file);
         fseek(file, 0, SEEK_SET);
-        char *code = malloc(file_size + 1);
-        fread(code, 1, file_size, file);
-        code[file_size] = '\0';
+        char *c = malloc(file_size + 1);
+        fread(c, 1, file_size, file);
+        c[file_size] = '\0';
         fclose(file);
 
-        int token_count;
+        int tc;
 
-        Token *tokens = tokenize_all(code, &token_count);
-        for (int i = 0; i < token_count; i++) {
-                printf("%s\n", tokens[i].text);
+        T *tokens = ta(c, &tc);
+        for (int i = 0; i < tc; i++) {
+                printf("%s\n", tokens[i].t);
         }
-        display(tokens, token_count);
+        d(tokens, tc);
         free(tokens);
-        free(code);
+        free(c);
         return 0;
 }
