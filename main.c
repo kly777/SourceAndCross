@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 
 //=== TOKEN PART ===//
@@ -62,11 +63,16 @@ static void skip_whitespace(const char *code, int *pos) {
         }
 }
 
-static void copy_token(Token *dest, const char *src, int token_len) {
+static void copy_token(Token *dest, const char *src, int token_len,
+                       _Bool need_blank) {
         if (token_len >= MAX_TOKEN_LEN) {
                 token_len = MAX_TOKEN_LEN - 1;
         }
         memcpy(dest->text, src, token_len);
+        if (need_blank) {
+                dest->text[token_len] = ' ';
+                token_len++;
+        }
         dest->text[token_len] = '\0';
 }
 
@@ -90,7 +96,7 @@ Token *tokenize_all(const char *code, int *token_count) {
                         skip_string(code, &pos);
                         int token_len = pos - start;
                         copy_token(&tokens[*token_count], code + start,
-                                   token_len);
+                                   token_len, 0);
                         (*token_count)++;
                         continue;
                 }
@@ -108,7 +114,7 @@ Token *tokenize_all(const char *code, int *token_count) {
                         while (pos < len && code[pos] != '\n')
                                 pos++;
                         copy_token(&tokens[*token_count], code + start,
-                                   pos - start - 1);
+                                   pos - start - 1, 0);
                         (*token_count)++;
                         continue;
                 }
@@ -122,7 +128,7 @@ Token *tokenize_all(const char *code, int *token_count) {
                                 pos++;
                         int token_len = pos - start;
                         copy_token(&tokens[*token_count], code + start,
-                                   token_len);
+                                   token_len, 0);
                         (*token_count)++;
                         continue;
                 }
@@ -136,13 +142,13 @@ Token *tokenize_all(const char *code, int *token_count) {
                                 pos++;
                                 int token_len = 2;
                                 copy_token(&tokens[*token_count], code + start,
-                                           token_len);
+                                           token_len, 0);
                                 (*token_count)++;
                                 continue;
                         } else {
                                 int token_len = pos - start;
                                 copy_token(&tokens[*token_count], code + start,
-                                           token_len);
+                                           token_len, 0);
                                 (*token_count)++;
                                 continue;
                         }
@@ -157,7 +163,7 @@ Token *tokenize_all(const char *code, int *token_count) {
                                 pos++;
                         int token_len = pos - start;
                         copy_token(&tokens[*token_count], code + start,
-                                   token_len);
+                                   token_len, 0);
                         (*token_count)++;
                         continue;
                 }
@@ -168,7 +174,7 @@ Token *tokenize_all(const char *code, int *token_count) {
                         skip_string(code, &pos);
                         int token_len = pos - start;
                         copy_token(&tokens[*token_count], code + start,
-                                   token_len);
+                                   token_len, 0);
                         (*token_count)++;
                         continue;
                 }
@@ -190,7 +196,8 @@ Token *tokenize_all(const char *code, int *token_count) {
                         }
                         int token_len = pos - start;
                         copy_token(&tokens[*token_count], code + start,
-                                   token_len);
+                                   token_len, 1);
+
                         (*token_count)++;
                         continue;
                 }
@@ -247,6 +254,90 @@ void set(int input, int player) {
         }
 }
 
+// === DISPLAY PART ===
+
+void drawFrame(_Bool board[][37]) {
+        for (int i = 0; i < 37; i += 12) {
+                for (int j = 0; j < 37; j++) {
+                        board[i][j] = 1;
+                        board[j][i] = 1;
+                }
+        }
+}
+
+void drawGraph(_Bool board[][37], _Bool graph[][9], int line, int col) {
+        int startX = line * 12 + 2;
+        int startY = col * 12 + 2;
+        for (int i = 0; i < 9; i++) {
+                for (int j = 0; j < 9; j++) {
+                        board[startX + i][startY + j] = graph[i][j];
+                }
+        }
+}
+
+const double WIDTH = 0.25;
+const double HEIGHT = WIDTH * 2;
+
+void display(Token *tokens, int token_count) {
+
+        _Bool cross[9][9] = {
+            {0, 1, 0, 0, 0, 0, 0, 1, 0}, {1, 1, 1, 0, 0, 0, 1, 1, 1},
+            {0, 1, 1, 1, 0, 1, 1, 1, 0}, {1, 0, 1, 1, 1, 1, 1, 0, 1},
+            {0, 0, 1, 1, 1, 0, 0, 1, 0}, {1, 0, 1, 1, 1, 1, 1, 0, 1},
+            {0, 1, 1, 0, 0, 1, 1, 1, 0}, {1, 1, 1, 0, 0, 0, 1, 1, 1},
+            {0, 1, 0, 0, 0, 0, 0, 1, 0},
+        };
+        _Bool circle[9][9] = {
+            {0, 0, 1, 1, 1, 1, 1, 0, 0}, {0, 1, 1, 0, 0, 0, 1, 1, 0},
+            {1, 1, 1, 0, 0, 0, 1, 1, 1}, {1, 1, 0, 0, 0, 0, 0, 1, 1},
+            {1, 1, 0, 0, 0, 0, 0, 1, 1}, {1, 1, 0, 0, 0, 0, 0, 1, 1},
+            {1, 1, 1, 0, 0, 0, 1, 1, 1}, {0, 1, 1, 1, 1, 1, 1, 1, 0},
+            {0, 0, 1, 1, 1, 1, 1, 0, 0},
+        };
+        _Bool board[37][37] = {0};
+
+        drawFrame(board);
+        drawGraph(board, cross, 0, 0);
+        drawGraph(board, circle, 0, 1);
+
+        double current_x = (double)WIDTH / 2;
+        double current_y = (double)HEIGHT / 2;
+        FILE *target_file = fopen("main.target.c", "w");
+        if (target_file == NULL) {
+                printf("文件打开失败！\n");
+                return;
+        }
+        for (int i = 0; i < token_count;) {
+                if (tokens[i].text[0] == '#') {
+                        fprintf(target_file, "%s\n", tokens[i].text);
+                        i++;
+                        continue;
+                }
+                if (board[(int)current_y][(int)current_x]) {
+                        fprintf(target_file, "%s", tokens[i].text);
+                        current_x += strlen(tokens[i].text) * WIDTH;
+                        i++;
+                } else {
+                        fprintf(target_file, " ");
+                        current_x += WIDTH;
+                }
+                if (current_x >= 37) {
+                        fprintf(target_file, "\n");
+                        current_x = (double)WIDTH / 2;
+                        current_y += HEIGHT;
+                }
+                if (current_y >= 37) {
+                        for (int j = 0; j < token_count - i; j++) {
+                                fprintf(target_file, "%s", tokens[i + j].text);
+                        }
+                        break;
+                }
+        }
+        fclose(target_file);
+}
+
+// === MAIN PART ===
+
 // int player = 1;
 // int main() {
 //   int input;
@@ -291,6 +382,7 @@ int main() {
         for (int i = 0; i < token_count; i++) {
                 printf("%s\n", tokens[i].text);
         }
+        display(tokens, token_count);
         free(tokens);
         free(code);
         return 0;
