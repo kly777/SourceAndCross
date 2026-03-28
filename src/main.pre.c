@@ -318,6 +318,7 @@ int main() {
                         }
                 }
         }
+        // TODO: 移动到orig中
         int B = 30;
 r:
         double x = W / 2;
@@ -392,6 +393,8 @@ r:
         //         }
         //         if (a) w = -1;
         // }
+
+        // 1 表示有玩家获胜，获胜者为当前的p , 0 游戏继续, -1 表示平局
         int w = ({
                 int w = 0;
                 for (int i = 0; i < 3; i++) {
@@ -429,6 +432,7 @@ r:
         // case 0:
         //         break;
         // }
+
         w ? (printf("Player %c wins!\n", "OX"[!p]), free(t), exit(0))
           : (w == -1 ? (printf("Draw!\n"), free(t), exit(0)) : 0);
         int i;

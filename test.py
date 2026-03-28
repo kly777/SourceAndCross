@@ -6,6 +6,7 @@ import subprocess
 import sys
 import threading
 import time
+from tkinter import E
 
 if len(sys.argv) < 2:
     print("Usage: python test.py <test_file>")
@@ -28,6 +29,8 @@ def main():
         bufsize=1,
     )
 
+
+
     try:
         for i, inp in enumerate(INPUTS):
             time.sleep(WAIT_TIME)
@@ -39,6 +42,9 @@ def main():
                 break
             else:
                 print(f"[SEND] {inp}")
+                if not process.stdout or not process.stdin:
+                    print("Error: process has no stdin or stdout")
+                    sys.exit(1)
                 process.stdin.write(inp + "\n")
                 process.stdin.flush()
 
@@ -46,6 +52,9 @@ def main():
 
                 def reader():
                     try:
+                        if not process.stdout:
+                            q.put("")
+                            return
                         line = process.stdout.readline()
                         q.put(line)
                     except:
