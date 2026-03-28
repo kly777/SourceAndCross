@@ -4,14 +4,12 @@ play: main.c
 	gcc -o game main.c
 	./game
 
-game: main.c sac.exe
-	gcc -o game main.c
+game: main.c
+	gcc -o game main.c > /dev/null 2>&1
+	python test.py game.exe > /dev/null
 
-test: fmt main.c sac.exe
-	python test.py sac.exe
-
-sac.exe: main.c
-	gcc -o sac.exe main.c
+test: fmt main.c game
+	python test.py game.exe
 
 main.c: src/main.pre.c
 	cp src/main.pre.c main.c
@@ -20,4 +18,4 @@ fmt:
 	clang-format -i src/*
 
 clean:
-	rm -f main.c sac.exe game.exe
+	rm -f main.c game.exe

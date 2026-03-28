@@ -13,7 +13,7 @@ if len(sys.argv) < 2:
     sys.exit(1)
 
 PROGRAM = [sys.argv[1]]
-INPUTS = ["1", "2", "3", "4", "5", "6", "7", None]
+INPUTS = ["5", "3", "7", "9", "6", "4", "2", None]
 WAIT_TIME = 0.01
 TIMEOUT = 0.01
 
