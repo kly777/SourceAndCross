@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+
+import queue
+import signal
+import subprocess
+import sys
+import threading
+import time
+
+if len(sys.argv) < 2:
+    print("Usage: python test.py <test_file>")
+    sys.exit(1)
+
+PROGRAM = [sys.argv[1]]
+INPUTS = ["1", "2", "3", "4", "5", "6", "7", None]
+WAIT_TIME = 0.01
+TIMEOUT = 0.01
+
+def main():
+    print(f"START TEST:{' '.join(PROGRAM)}")
+
+    process = subprocess.Popen(
+        PROGRAM,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    )
+
+    try:
+        for i, inp in enumerate(INPUTS):
+            time.sleep(WAIT_TIME)
+
+            if inp is None:
+                print(f"\n[SEND] Ctrl+C")
+                process.send_signal(signal.CTRL_BREAK_EVENT)
+                time.sleep(0.5)
+                break
+            else:
+                print(f"[SEND] {inp}")
+                process.stdin.write(inp + "\n")
+                process.stdin.flush()
+
+                q = queue.Queue()
+
+                def reader():
+                    try:
+                        line = process.stdout.readline()
+                        q.put(line)
+                    except:
+                        q.put("")
+
+                t = threading.Thread(target=reader)
+                t.daemon = True
+                t.start()
+                t.join(TIMEOUT)
+
+                if not t.is_alive():
+                    output = q.get_nowait()
+                    if output:
+                        print(f"[OUTPUT] {output.rstrip()}")
+
+    except KeyboardInterrupt:
+        print("\nInterrupted")
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+    print("FINISH")
+
+if __name__ == "__main__":
+    main()
