@@ -20,4 +20,4 @@ fmt:
 	clang-format -i src/*
 
 clean:
-	rm -f main.c sac.exe
+	rm -f main.c sac.exe game.exe
