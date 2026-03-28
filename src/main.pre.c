@@ -43,6 +43,7 @@ int main() {
                 int len = strlen(c);
 
                 while (d < len) {
+                L:
                         // skip_whitespace
                         while (c[d] && isspace(c[d])) {
                                 d++;
@@ -56,9 +57,10 @@ int main() {
                                 char q = c[d];
                                 d++;
                                 while (c[d] != '\0') {
+                                P:
                                         if (c[d] == '\\') {
                                                 d += 2;
-                                                continue;
+                                                goto P;
                                         }
                                         if (c[d] == q) {
                                                 d++;
@@ -73,7 +75,7 @@ int main() {
                                 M(t[a].t, c + start, l);
                                 t[a].t[l] = '\0';
                                 a++;
-                                continue;
+                                goto L;
                         }
 
                         // 跳过注释
@@ -94,7 +96,7 @@ int main() {
                                                 d++;
                                         }
                                 }
-                                continue;
+                                goto L;
                         }
 
                         // 预处理指令
@@ -108,7 +110,7 @@ int main() {
                                 M(t[a].t, c + start, l);
                                 t[a].t[l] = '\0';
                                 a++;
-                                continue;
+                                goto L;
                         }
 
                         // 比较运算符作为一个token
@@ -124,30 +126,27 @@ int main() {
                                 M(t[a].t, c + start, l);
                                 t[a].t[l] = '\0';
                                 a++;
-                                continue;
+                                goto L;
                         }
 
                         // 自增自减处理 箭头运算符
                         if (c[d] == '+' || c[d] == '-' || c[d] == '*') {
                                 int start = d;
                                 d++;
+                                int l;
                                 if (c[d] == '=' || c[d] == '-' || c[d] == '+' ||
                                     c[d] == '>') {
                                         d++;
-                                        int l = 2;
-                                        M(t[a].t, c + start, l);
-                                        t[a].t[l] = '\0';
-                                        a++;
-                                        continue;
+                                        l = 2;
                                 } else {
-                                        int l = d - start;
+                                        l = d - start;
                                         if (l >= 128)
                                                 l = 127;
-                                        M(t[a].t, c + start, l);
-                                        t[a].t[l] = '\0';
-                                        a++;
-                                        continue;
                                 }
+                                M(t[a].t, c + start, l);
+                                t[a].t[l] = '\0';
+                                a++;
+                                goto L;
                         }
 
                         // 逻辑运算符处理
@@ -162,12 +161,12 @@ int main() {
                                 M(t[a].t, c + start, l);
                                 t[a].t[l] = '\0';
                                 a++;
-                                continue;
+                                goto L;
                         }
 
                         // 处理字符常量
                         if (c[d] == '\'') {
-                                int start = d;
+                                int s = d;
                                 // skip_string
                                 char q = c[d];
                                 d++;
@@ -182,30 +181,30 @@ int main() {
                                         }
                                         d++;
                                 }
-                                int l = d - start;
+                                int l = d - s;
                                 if (l >= 128)
                                         l = 127;
-                                M(t[a].t, c + start, l);
+                                M(t[a].t, c + s, l);
                                 t[a].t[l] = '\0';
                                 a++;
-                                continue;
+                                goto L;
                         }
 
                         // 处理单字符token
                         char *Y = "[]{}()|,+-*/&^%~?:;";
-                        int is_sym = 0;
+                        int m = 0;
                         for (int si = 0; Y[si]; si++) {
                                 if (c[d] == Y[si]) {
-                                        is_sym = 1;
+                                        m = 1;
                                         break;
                                 }
                         }
-                        if (is_sym) {
+                        if (m) {
                                 t[a].t[0] = c[d];
                                 t[a].t[1] = '\0';
                                 a++;
                                 d++;
-                                continue;
+                                goto L;
                         }
 
                         // 处理标识符、数字等
@@ -242,9 +241,9 @@ int main() {
                                 if (l < 128) {
                                         if (isspace(c[S + l]) && l + 1 < 128) {
                                                 int N = 0;
-                                                for (int si = 0; Y[si]; si++) {
+                                                for (int s = 0; Y[s]; s++) {
                                                         if (c[S + l + 1] ==
-                                                            Y[si]) {
+                                                            Y[s]) {
                                                                 N = 1;
                                                                 break;
                                                         }
@@ -257,7 +256,7 @@ int main() {
                                 }
                                 t[a].t[l] = '\0';
                                 a++;
-                                continue;
+                                goto L;
                         }
 
                         d++;
@@ -266,7 +265,6 @@ int main() {
         free(c);
 
         /////
-        FILE *O = fopen(__FILE__, "w");
 
         // 渲染代码并写入文件
         double W = 0.25;
@@ -320,11 +318,14 @@ int main() {
                         }
                 }
         }
-
+        int B = 30;
+r:
         double x = W / 2;
         double y = H / 2;
 
+        FILE *O = fopen(__FILE__, "wb");
         for (int i = 0; i < a;) {
+
                 if (t[i].t[0] == '#') {
                         fprintf(O, "%s\n", t[i].t);
                         i++;
@@ -347,6 +348,15 @@ int main() {
                         fprintf(O, " ");
                         x += W;
                 }
+                if (i % B <= 5) {
+                        fprintf(O, " ");
+                        x += W;
+                }
+        }
+        if (y < 37 && B >= 6) {
+                fclose(O);
+                B--;
+                goto r;
         }
         fclose(O);
 

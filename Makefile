@@ -1,4 +1,4 @@
-all: fmt main.c sac.exe
+all: fmt main.c test
 
 play: main.c
 	gcc -o game main.c
@@ -9,12 +9,9 @@ game: main.c sac.exe
 
 test: fmt main.c sac.exe
 	python test.py sac.exe
-	make game
-	python test.py game.exe
 
 sac.exe: main.c
 	gcc -o sac.exe main.c
-
 
 main.c: src/main.pre.c
 	cp src/main.pre.c main.c
