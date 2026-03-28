@@ -1,36 +1,15 @@
-all: fmt tic.exe main.cp.c tokened.exe tokeneded.out cmp main.target.c tic_displayed.exe
+all: fmt main.c sac.exe
 
-clean:
-	rm -f tic.exe
-	rm -f main.cp.c
-	rm -f tokened.c
-	rm -f tokened.exe
-	rm -f tokeneded.c
 
-tic.exe: main.c main.cp.c
-	gcc -o tic.exe main.c
-	./tic.exe
+sac.exe: main.c
+	gcc -o sac.exe main.c
 
-main.cp.c: main.c
-	cp main.c main.cp.c
 
-tokened.c: main.cp.c
-	./tic.exe > tokened.c
-
-tokened.exe: tokened.c main.cp.c
-	gcc -o tokened.exe tokened.c
-
-tokeneded.out: tokened.exe
-	./tokened.exe > tokeneded.c
-
-cmp: tokened.c tokeneded.c
-	diff tokened.c tokeneded.c
+main.c: src/main.pre.c
+	cp src/main.pre.c main.c
 
 fmt:
-	clang-format -i main.c
+	clang-format -i src/main.orig.c
 
-main.target.c: main.c
-	./tic.exe
-
-tic_displayed.exe: main.target.c
-	gcc -o tic_displayed.exe main.target.c
+clean:
+	rm -f main.c sac.exe
